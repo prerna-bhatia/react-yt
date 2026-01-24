@@ -1,0 +1,44 @@
+/* Full page center */
+
+
+
+
+
+/* Full page center */
+.container {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;       /* horizontal center */
+  padding-top: 40px;
+  font-family: Arial, sans-serif;
+}
+
+/* Form box */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  width: 300px;
+}
+
+/* Inputs */
+input {
+  padding: 10px;
+  font-size: 14px;
+}
+
+/* Button */
+button {
+  padding: 10px;
+  font-size: 15px;
+  cursor: pointer;
+
+}
+
+.navbar {
+  min-height: 20px;
+}
+.navbar-brand {
+  font-size: 18px;
+}

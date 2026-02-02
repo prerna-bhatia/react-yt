@@ -40,9 +40,6 @@ app.get("/users",async(req,res)=>{
     res.json(users);
 });
 
-
-
-
 //updation of user
 
 app.put("/users/:id", async (req, res) => {

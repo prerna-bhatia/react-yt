@@ -1,65 +1,139 @@
-import { useEffect, useState } from "react";
+import {useEffect, useState } from "react";
 import { ToastContainer, toast } from "react-toastify";
-// import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import "react-toastify/dist/ReactToastify.css";
-
-import 'bootstrap/dist/css/bootstrap.min.css';
-
-import Navbar from "./navbar";
-
-
-// import { Routes, Route } from 'react-router-dom';
-
-
-
-
+import "bootstrap/dist/css/bootstrap.min.css";
+import Navbar from "./components/Navbar";
+import UserCard from "./components/UserCard";
+import DashboardLayout from "./components/DashboardLayout";
+import {BrowserRouter} from "react-router-dom";
 
 
 function App() {
-  // const router=createBrowserRouter([{},{}])
+  // STATES
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [addUser, setAddUser] = useState(false);
   const [password, setPassword] = useState("");
+  const[showpassword,setshowPasssword]=useState(false);
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showconfirmPassword,setshowconfirmpassword]=useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [userToDelete, setUserToDelete] = useState(null);
+  const [selectedUser,setselectedUser]=useState(null);
   const [users, setUsers] = useState([]);
   const [search, setSearch] = useState("");
+  // controls what to show on page
+  // "none" | "list" | "add"
+  const [view, setView] = useState("none");
   const [errors, setErrors] = useState({});
 
-  const filteredUsers = users.filter((user) =>
-    user.name.toLowerCase().includes(searchTerm.toLowerCase())
-  );
-
-
-  // REGEX
-  const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+  //REGEX
+  const emailRegex =
+    /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
   const specialCharRegex = /[!@#$%&*()<>,."]/;
 
-  // FETCH USERS
+  // FETCH USER
   const fetchUsers = async () => {
     const res = await fetch("http://localhost:3000/users");
     const data = await res.json();
     setUsers(data);
   };
-  console.log(search);
 
- 
+  useEffect(() => {
+    fetchUsers();
+  }, []);
 
+
+  //edit button logic 
+  const handleEdit=(user)=>{
+    setselectedUser(user);
+    setName(user.name);
+    setEmail(user.email);
+    setPassword(user.password);
+    setConfirmPassword(user.confirmPassword);
+    setView("edit");
+  };
+
+  //remember the user that we have to delete here.
+const handleDeleteClick = (user)=>{
+  setUserToDelete(user);
+  setShowDeleteModal(true);
+};
+
+//delete logic(runs only on when the user clicks on confirm)
+const confirmDeleteUser=async()=>{
+  if (!userToDelete) return;
+
+  await fetch(`http://localhost:3000/users/${userToDelete._id}`,
+    {
+      method: "Delete",
+    });
+    toast.success(`${userToDelete.name} deleted successfully`);
+
+    setShowDeleteModal(false);
+    setUserToDelete(null);
+    fetchUsers();
+};
+
+//Cancel Delete
+const cancelDelete = () => {
+  setShowDeleteModal(false);
+  setUserToDelete(null);
+};
+
+const createOrUpdateUser = async (e) => {
+  e.preventDefault();
+
+  const hasErrors = Object.values(errors).some(
+    (err) => err !== null
+  );
+
+  if (
+    hasErrors ||
+    !name ||
+    !email ||
+    !password ||
+    !confirmPassword
+  ) {
+    toast.error("Please fix all errors");
+    return; // ⛔ stop submission
+  }
+
+  if (view === "add") {
+    await fetch("http://localhost:3000/users", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, email, password, confirmPassword }),
+    });
+    toast.success("User created");
+  }
+
+  if (view === "edit") {
+    await fetch(`http://localhost:3000/users/${selectedUser._id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, email, password, confirmPassword }),
+    });
+    toast.success("User updated");
+  }
+
+  resetForm();       // 👈 next fix
+  setView("list");
+  fetchUsers();
+};
+
+  //VALIDATIONS
   
-
-  // EMAIL VALIDATION (REAL-TIME)
   const handleEmailChange = (e) => {
     const value = e.target.value;
     setEmail(value);
 
     if (!emailRegex.test(value)) {
-      setErrors((prev) => ({ ...prev, email: "Email is incorrect" }));
+      setErrors((prev) => ({ ...prev, email: "Invalid email" }));
     } else {
-      setErrors((prev) => ({ ...prev, email: null}));
+      setErrors((prev) => ({ ...prev, email: null }));
     }
   };
 
-  // PASSWORD VALIDATION (REAL-TIME)
   const handlePasswordChange = (e) => {
     const value = e.target.value;
     setPassword(value);
@@ -67,19 +141,18 @@ function App() {
     if (value.length < 8) {
       setErrors((prev) => ({
         ...prev,
-        password: "Password must be at least 8 characters",
+        password: "Minimum 8 characters required",
       }));
     } else if (!specialCharRegex.test(value)) {
       setErrors((prev) => ({
         ...prev,
-        password: "Password must contain a special character",
+        password: "Must contain a special character",
       }));
     } else {
       setErrors((prev) => ({ ...prev, password: null }));
     }
   };
 
-  // CONFIRM PASSWORD VALIDATION
   const handleConfirmPasswordChange = (e) => {
     const value = e.target.value;
     setConfirmPassword(value);
@@ -92,122 +165,177 @@ function App() {
     } else {
       setErrors((prev) => ({ ...prev, confirmPassword: null }));
     }
-  };  
-
-  // CREATE USER (SUBMIT ONLY IF NO ERRORS)
-  const createUser = async (e) => {
-    e.preventDefault();
-
-    const hasErrors = Object.values(errors).some(err => err !== null);
-
-    if (hasErrors || !name || !email || !password || !confirmPassword) {
-      toast.error("Please fix errors before submitting");
-      return;
-    }
-
-
-   const result =  await fetch("http://localhost:3000/users", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, email, password }),
-    });
-    if(result.ok) {
-      setName("");
-      setEmail("");
-      setPassword("");
-      setConfirmPassword("");
-      setErrors({});
-      fetchUsers();
-      setAddUser(false);
-      toast.success("User created successfully");
-    }else {
-      toast.success("some thing went wrong!");
-    }
-    
   };
 
-  useEffect(() => {
-    fetchUsers();
-  }, []);
+  const resetForm = () => {
+  setName("");
+  setEmail("");
+  setPassword("");
+  setConfirmPassword("");
+  setErrors({});
+  setselectedUser(null);
+};
 
-  const handleAddUser = () => {
-    
-      setAddUser(true);
-  }
+  // UI 
   return (
-   
+    <>
+    <DashboardLayout>
     
-  <>
-    <Navbar setSearch={setSearch}/>
-    <UserList users={filteredUsers}/>
-   
+      <Navbar setSearch={setSearch} setView={setView} resetForm={resetForm}/>
 
-    <div className="container">
-      {addUser? (
-        <div>
-          <h2>Create User</h2>
-      <form onSubmit={createUser} className="form">
-        <input
-          type="text"
-          placeholder="Name"
-          required
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
+      <div className="container mt-4">
+        {/* SEARCH RESULT */}
+        {search !== "" &&
+          users
+            .filter((u) =>
+              u.name.toLowerCase().includes(search.toLowerCase())
+            )
+            .map((u) => <p key={u.id}>{u.name}</p>)}
 
-        <input
-          type="email"
-          placeholder="Email"
-          value={email}
-          onChange={handleEmailChange}
-        />
-        {errors.email && <p className="error">{errors.email}</p>}
+        
+        {/* USERS LIST */}
+        
+        {view === "list" && (
+          <>
+            <h2>Users List</h2>
+            {users.map((user) => (
+              <UserCard
+              key={user.id}
+              user={user}
+              onEdit={handleEdit}
+              onDelete={()=>handleDeleteClick(user)}/>
+            
+          ))}
+          </>
+        )}
+        
+        {(view === "add" ||view==="edit") && (
+          <>
+            <h2>{view === "add" ? "Create User" : "Edit User"}</h2>
 
-        <input
-          type="password"
-          placeholder="Password"
-          value={password}
-          onChange={handlePasswordChange}
-        />
-        {errors.password && <p className="error">{errors.password}</p>}
+            <form onSubmit={createOrUpdateUser} className="w-50">
+              <input
+                className="form-control mb-2"
+                type="text"
+                placeholder="Name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
 
-        <input
-          type="password"
-          placeholder="Confirm Password"
-          value={confirmPassword}
-          onChange={handleConfirmPasswordChange}
-        />
-        {errors.confirmPassword && (
-          <p className="error">{errors.confirmPassword}</p>
+              <input
+                className="form-control mb-2"
+                type="email"
+                placeholder="Email"
+                value={email}
+                onChange={handleEmailChange}
+              />
+              {errors.email && (
+                <small className="text-danger">{errors.email}</small>
+              )}
+
+              <div className="password-wrapper">
+
+                <input
+                  className="form-control mb-2"
+                  placeholder="Password"
+                  type={showpassword? "text": "password"}
+                  value={password}
+                  onChange={handlePasswordChange}  
+                 />
+
+            <button
+            type="button"
+            className="btn btn-outline-secondary"
+            onClick={() => setshowPasssword(!showpassword)}>
+            {showpassword ? "🙈" : "👁️"}
+            </button>
+
+
+          {errors.password && (
+                <small className="text-danger">{errors.password}</small>
+              )}
+              </div>
+
+            <div className="password-wrapper">
+              <input
+                className="form-control mb-2"
+                placeholder="Confirm Password"
+                type={showconfirmPassword? "text": "password"}
+                value={confirmPassword}
+                onChange={handleConfirmPasswordChange}
+             />
+
+        <button
+          type="button"
+            className="btn btn-outline-secondary"
+            onClick={() => setshowconfirmpassword(!showconfirmPassword)}>
+            {showconfirmPassword ? "🙈" : "👁️"}
+        </button>
+          {errors.confirmPassword && (
+                <small className="text-danger">{errors.confirmPassword}</small>
+              )}
+
+
+            </div>
+            
+              <button className="btn btn-primary">
+        {view === "add" ? "Create" : "Update"}
+      </button>
+            </form>
+          </>
         )}
 
-        <button class="btn btn-primary" type="submit">Submit</button>
-      </form>
-          </div>
-      ) : (
-        <div>
-          <ToastContainer />
+        {showDeleteModal && (
+  <div className="modal fade show d-block" tabIndex="-1">
+    <div className="modal-dialog modal-dialog-centered">
+      <div className="modal-content">
 
-      <hr />
-
-      <h2>Users List</h2>
-      <button onClick={handleAddUser}>Add User</button>
-      {users.map((user) => (
-        <p key={user._id}>
-          <b>{user.name}</b> — {user.email}
-        </p>
-      ))}
+        <div className="modal-header">
+          <h5 className="modal-title">Confirm Delete</h5>
+          <button
+            type="button"
+            className="btn-close"
+            onClick={cancelDelete}>
+            </button>
         </div>
-      )}
 
+        <div className="modal-body">
+          <p>
+            Are you sure you want to delete{" "}
+            <strong>{userToDelete?.name}</strong>?
+          </p>
+        </div>
       
+
+        <div className="modal-footer">
+          <button
+            className="btn btn-secondary"
+            onClick={cancelDelete}
+          >
+            Cancel
+          </button>
+
+          <button
+            className="btn btn-danger"
+            onClick={confirmDeleteUser}
+          >
+            Confirm
+          </button>
+        </div>
+
+      </div>
     </div>
+  </div>
+)}
+        <ToastContainer />
+      </div>
+      </DashboardLayout>
     </>
+    
   );
 }
 
 export default App;
-
 
 
 /*import React, { useState } from 'react'
